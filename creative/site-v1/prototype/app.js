@@ -1,4 +1,5 @@
 const VISUAL_LOCK_STATIC = true;
+const HERO_MATRIX_LIVE = true;
 const CAPTURE_MODE = new URLSearchParams(window.location.search).has("capture");
 
 if (CAPTURE_MODE) document.documentElement.classList.add("capture-mode");
@@ -222,9 +223,12 @@ function seededRandom(seed) {
   };
 }
 
-function getMotionPreferences() {
+function getMotionPreferences({ ignoreVisualLock = false } = {}) {
   const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  const reduced = VISUAL_LOCK_STATIC || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced =
+    CAPTURE_MODE ||
+    (!ignoreVisualLock && VISUAL_LOCK_STATIC) ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const constrained = Boolean(
     connection?.saveData ||
       (navigator.deviceMemory && navigator.deviceMemory <= 4) ||
@@ -314,42 +318,45 @@ class HeroMatrix {
     const random = seededRandom(130853);
     const mobile = this.width < 768;
     const columns = mobile
-      ? 38
+      ? 52
       : this.preferences.constrained
-        ? 64
-        : Math.min(88, Math.max(72, Math.floor(this.width / 18)));
-    const rows = mobile ? 19 : 27;
-    const tones = ["#b5d9e2", "#91c4d3", "#68abc1", "#4c96b3", "#2f7893"];
+        ? 82
+        : Math.min(118, Math.max(96, Math.floor(this.width / 13.5)));
+    const rows = mobile ? 26 : this.preferences.constrained ? 30 : 34;
+    const tones = ["#a8d2dc", "#78b6c8", "#4c96b3", "#287995", "#105975", "#063f59"];
     this.blocks = [];
 
     for (let row = 0; row < rows; row += 1) {
       for (let column = 0; column < columns; column += 1) {
         const wave = (Math.sin(column * 0.51 + row * 0.69) + 1) * 0.5;
         const rowProgress = row / Math.max(1, rows - 1);
-        const density = 0.78 - rowProgress * 0.3 + wave * 0.1;
+        const density = clamp(0.92 - rowProgress * 0.24 + wave * 0.07, 0.58, 0.96);
         if (random() > density) continue;
 
-        const anchor = random() > 0.95;
-        const baseSize = mobile ? 2.8 : 3.2;
-        const size = anchor ? baseSize + 4.4 + random() * 4.6 : baseSize + random() * 3.2;
-        const x = (column / Math.max(1, columns - 1)) * this.width + (random() - 0.5) * 10;
-        const y = rowProgress * this.height * 0.95 + (random() - 0.5) * 10;
+        const anchor = random() > 0.93;
+        const baseSize = mobile ? 3 : 3.4;
+        const size = anchor ? baseSize + 5 + random() * 5.4 : baseSize + random() * 3.8;
+        const x = (column / Math.max(1, columns - 1)) * this.width + (random() - 0.5) * 8;
+        const y = rowProgress * this.height * 0.96 + (random() - 0.5) * 8;
         const verticalFade = 1 - Math.pow(rowProgress, 1.28);
-        const alignmentEligible = random() > 0.9 && y < this.height * 0.82;
+        const alignmentEligible = random() > 0.82 && y < this.height * 0.84;
         const alignmentY = this.height * (0.34 + Math.sin((x / this.width) * Math.PI * 2.2) * 0.045) + (random() - 0.5) * 64;
+        const toneIndex = Math.min(tones.length - 1, Math.floor(Math.pow(random(), 0.78) * tones.length));
+        const baseOpacity = (0.34 + random() * 0.62) * (0.46 + verticalFade * 0.54);
 
         this.blocks.push({
           x,
           y,
           size,
           anchor,
-          color: tones[Math.floor(random() * tones.length)],
-          opacity: (0.18 + random() * 0.72) * (0.32 + verticalFade * 0.68),
+          color: tones[toneIndex],
+          opacity: Math.min(1, baseOpacity * (anchor ? 1.08 : 1)),
           rotation: (random() - 0.5) * 0.052,
           phase: random() * Math.PI * 2,
           layer: Math.floor(random() * 3),
           band: Math.min(11, Math.floor((column / columns) * 8 + (row / rows) * 4)),
-          drift: random() > 0.81,
+          drift: random() > 0.54,
+          rowProgress,
           alignmentEligible,
           alignmentY
         });
@@ -408,20 +415,21 @@ class HeroMatrix {
     context.clearRect(0, 0, this.canvas.width, this.canvas.height);
     context.scale(this.dpr, this.dpr);
 
-    const loopTime = this.preferences.reduced ? 8800 : Math.max(0, this.elapsed - 920) % 16000;
+    const loopDuration = 14000;
+    const loopTime = this.preferences.reduced ? 7400 : Math.max(0, this.elapsed - 920) % loopDuration;
     const loopSeconds = loopTime / 1000;
     const alignment =
-      loopSeconds < 6.4
+      loopSeconds < 4.8
         ? 0
-        : loopSeconds < 8.6
-          ? smoothstep(6.4, 8.6, loopSeconds)
-          : loopSeconds < 9.6
+        : loopSeconds < 6.8
+          ? smoothstep(4.8, 6.8, loopSeconds)
+          : loopSeconds < 7.8
             ? 1
-            : loopSeconds < 13.2
-              ? 1 - smoothstep(9.6, 13.2, loopSeconds)
+            : loopSeconds < 11.2
+              ? 1 - smoothstep(7.8, 11.2, loopSeconds)
               : 0;
-    const signalRise = smoothstep(2.4, 6.4, loopSeconds) * (1 - smoothstep(9.6, 13.2, loopSeconds));
-    const seamEnvelope = Math.pow(Math.sin((loopTime / 16000) * Math.PI), 2);
+    const signalRise = smoothstep(1.4, 4.8, loopSeconds) * (1 - smoothstep(7.8, 11.6, loopSeconds));
+    const seamEnvelope = Math.pow(Math.sin((loopTime / loopDuration) * Math.PI), 2);
     const loopWeight = this.preferences.reduced ? 0 : 1 - smoothstep(0.05, 0.22, this.scrollProgress);
     const alignmentMotionWeight = this.preferences.reduced ? 1 : loopWeight;
     const exitWeight = smoothstep(0.55, 0.88, this.scrollProgress);
@@ -432,13 +440,14 @@ class HeroMatrix {
       const entry = this.preferences.reduced ? 1 : easeOut((this.elapsed - entryStart) / 500);
       if (entry <= 0) return;
 
-      const driftAmplitude = block.drift ? (1.4 + signalRise * 4.2) * seamEnvelope * loopWeight : 0;
-      let x = block.x + Math.cos(loopSeconds * 0.72 + block.phase) * driftAmplitude;
-      let y = block.y + Math.sin(loopSeconds * 0.58 + block.phase * 1.17) * driftAmplitude * 0.72;
-      let rotation = block.rotation + Math.sin(loopSeconds * 0.42 + block.phase) * 0.018 * signalRise * loopWeight;
+      const driftAmplitude = (block.drift ? 2.6 + signalRise * 7.2 : 0.7 + signalRise * 1.6) * seamEnvelope * loopWeight;
+      const flow = Math.sin(loopSeconds * 0.82 + block.rowProgress * Math.PI * 3.2 + block.phase * 0.22);
+      let x = block.x + Math.cos(loopSeconds * 0.82 + block.phase) * driftAmplitude + flow * signalRise * 1.8;
+      let y = block.y + Math.sin(loopSeconds * 0.66 + block.phase * 1.17) * driftAmplitude * 0.76;
+      let rotation = block.rotation + Math.sin(loopSeconds * 0.52 + block.phase) * 0.027 * signalRise * loopWeight;
 
       if (block.alignmentEligible) {
-        const alignmentWeight = alignment * 0.64 * alignmentMotionWeight;
+        const alignmentWeight = alignment * 0.78 * alignmentMotionWeight;
         y = lerp(y, block.alignmentY, alignmentWeight);
         rotation = lerp(rotation, 0, alignmentWeight);
       }
@@ -447,8 +456,8 @@ class HeroMatrix {
         const dx = x - this.pointer.x;
         const dy = y - this.pointer.y;
         const distance = Math.hypot(dx, dy);
-        if (distance > 0 && distance < 76) {
-          const force = (1 - distance / 76) * 4;
+        if (distance > 0 && distance < 108) {
+          const force = (1 - distance / 108) * 7;
           x += (dx / distance) * force;
           y += (dy / distance) * force;
         }
@@ -1380,6 +1389,7 @@ function setupOriginVideo(initialPreferences) {
 
 document.addEventListener("DOMContentLoaded", () => {
   let preferences = getMotionPreferences();
+  let heroPreferences = getMotionPreferences({ ignoreVisualLock: HERO_MATRIX_LIVE });
   document.documentElement.classList.add("motion-enabled");
   document.documentElement.classList.toggle("motion-reduced", preferences.reduced);
   document.documentElement.classList.toggle("motion-constrained", preferences.constrained);
@@ -1390,7 +1400,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const heroMotion = new HeroMatrix(
     document.querySelector("[data-hero-matrix]"),
     document.querySelector("[data-hero]"),
-    preferences
+    heroPreferences
   );
   const memoryMotion = {
     setPageVisible() {},
@@ -1434,13 +1444,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const applyPreferences = () => {
     const nextPreferences = getMotionPreferences();
+    const nextHeroPreferences = getMotionPreferences({ ignoreVisualLock: HERO_MATRIX_LIVE });
     const changed =
       nextPreferences.reduced !== preferences.reduced || nextPreferences.constrained !== preferences.constrained;
-    if (!changed) return;
+    const heroChanged =
+      nextHeroPreferences.reduced !== heroPreferences.reduced ||
+      nextHeroPreferences.constrained !== heroPreferences.constrained;
+    if (!changed && !heroChanged) return;
     preferences = nextPreferences;
+    heroPreferences = nextHeroPreferences;
     document.documentElement.classList.toggle("motion-reduced", preferences.reduced);
     document.documentElement.classList.toggle("motion-constrained", preferences.constrained);
-    heroMotion.setPreferences(preferences);
+    heroMotion.setPreferences(heroPreferences);
     memoryMotion.setPreferences(preferences);
     memoryBridge.setPreferences(preferences);
     evidenceController.setPreferences(preferences);

@@ -1,6 +1,6 @@
 # Purify Search — Visual Lock V1
 
-Status: implementation baseline. Motion is intentionally paused.
+Status: implementation baseline, scale refinement V1.1. Motion is intentionally paused.
 
 ## 1. Typography
 
@@ -22,28 +22,33 @@ Anthropic Sans, Söhne, GT America, Reckless, and other proprietary brand faces 
 not assets to copy. Newsreader + Geist gives Purify the same role separation with an open,
 commercially usable stack.
 
-Type scale at 1440 px:
+Type scale at 1440 px after the V1.1 density refinement:
 
-- Hero: 86 px maximum, 0.95 line-height.
-- Chapter title: 64 px maximum, 1.01 line-height.
-- Manifesto / quotation: 46 px maximum.
-- Lead: 20 px.
+- Hero: 74 px maximum, 0.97 line-height.
+- Chapter title: 56 px maximum, 1.04 line-height.
+- Manifesto / quotation: 40 px maximum.
+- Lead: 18 px.
 - Body: 16 px.
 - Evidence label: 11 px Geist Mono.
 
-At 390 px, Hero is 46 px in English / 40 px in Chinese, chapter titles are 38 px / 34 px,
-and body copy remains at least 16 px.
+At 390 px, Hero is 38 px in English / 34 px in Chinese, chapter titles are 32 px / 30 px,
+and body copy remains at least 16 px. The smaller display scale creates hierarchy without
+turning every section into a full-screen poster.
 
 ## 2. Grid and whitespace
 
 - Desktop canvas: 1440 px reference viewport.
-- Content maximum: 1312 px, producing 64 px outer margins at 1440 px.
+- Content maximum: 1200 px, producing 120 px outer margins at 1440 px.
 - Desktop: 12 columns, 24 px gutters.
 - Tablet: 8 columns, 20 px gutters.
 - Mobile: 4 columns, 20 px outer margins, 12 px gutters.
-- Section space: 176 px desktop, 128 px tablet, 96 px mobile.
-- Chapter-to-primary-visual gap: 112 px desktop, 88 px tablet, 56 px mobile.
-- Major intra-chapter hand-off: 160 px desktop, 128 px tablet, 96 px mobile.
+- Section space: 144 px desktop, 112 px tablet, 80 px mobile.
+- Chapter-to-primary-visual gap: 80 px desktop, 64 px tablet, 44 px mobile.
+- Major intra-chapter hand-off: 120 px desktop, 96 px tablet, 72 px mobile.
+
+Media uses its own narrower measure inside the grid: the origin and memory fields stop at
+1080 px, the evidence specimen at 1120 px, and the evidence state image at 520 px. On mobile,
+documentary images keep landscape proportions instead of being enlarged into portrait cards.
 
 Whitespace is structural. No decorative card grid is added merely to fill empty areas.
 
@@ -58,6 +63,10 @@ Every chapter has exactly four possible levels:
 
 The Hero contains one proposition, one explanation, and two actions. Middle narrative acts
 contain no conversion CTA. The evidence record gets one contextual text link only.
+
+On desktop the complete Hero copy group carries a 42–52 px optical downward offset. This keeps
+the title below the densest part of the square field and uses the lower white space deliberately.
+Tablet reduces the offset to 34 px and mobile to 18 px.
 
 ## 4. CTA hierarchy
 
@@ -82,7 +91,10 @@ Titles remain outside images. Image radii are 8 px; the evidence record uses 12 
 ## 6. Static lock
 
 `VISUAL_LOCK_STATIC` is enabled in `prototype/app.js`, and `<html>` carries
-`visual-lock-v1`. All autoplay, staged reveals, scroll transforms, Canvas loops, video playback,
-and long transitions are paused. Tabs and language switching remain available for layout QA.
+`visual-lock-v1`. Staged reveals, scroll transforms, video playback, and long transitions remain
+paused. The Hero square field is the one deliberate exception: its ambient Canvas loop stays live
+so density, color depth, and motion can be judged in context. It still becomes static for system
+reduced-motion preferences and capture mode. Tabs and language switching remain available for
+layout QA.
 
 Motion work resumes only after the 1440 px desktop and 390 px mobile long pages are approved.
