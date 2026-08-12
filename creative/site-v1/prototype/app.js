@@ -357,9 +357,7 @@ class HeroMatrix {
           cssColor("--color-data-highlight", "#eaf7f9"),
           cssColor("--color-data-quiet", "#d4eff4"),
           cssColor("--color-data-muted", "#a9dce7"),
-          cssColor("--color-data-default", "#79c2d3"),
-          cssColor("--color-data-strong", "#3d9ab6"),
-          cssColor("--color-data-depth", "#04445f")
+          cssColor("--color-data-default", "#79c2d3")
         ]
       : ["#a8d2dc", "#78b6c8", "#4c96b3", "#287995", "#105975", "#063f59"];
     this.blocks = [];
@@ -387,17 +385,13 @@ class HeroMatrix {
         const alignmentY = this.height * (0.34 + Math.sin((x / this.width) * Math.PI * 2.2) * 0.045) + (random() - 0.5) * 64;
         const toneRoll = random();
         const toneIndex = blueStage
-          ? toneRoll < 0.08
+          ? toneRoll < 0.12
             ? 0
-            : toneRoll < 0.24
+            : toneRoll < 0.38
               ? 1
-              : toneRoll < 0.52
+              : toneRoll < 0.74
                 ? 2
-                : toneRoll < 0.78
-                  ? 3
-                  : toneRoll < 0.93
-                    ? 4
-                    : 5
+                : 3
           : Math.min(tones.length - 1, Math.floor(Math.pow(toneRoll, 0.78) * tones.length));
         const baseOpacity = blueStage
           ? (0.22 + random() * 0.56) * (0.7 + verticalFade * 0.3)
@@ -424,11 +418,39 @@ class HeroMatrix {
           wander: 0.35 + random() * 1.9,
           flashSpeed: 0.24 + random() * 0.5,
           flashPhase: random() * Math.PI * 2,
+          starSeed: random(),
+          starEligible: false,
           rowProgress,
           alignmentEligible,
           alignmentY
         });
       }
+    }
+
+    if (blueStage) {
+      // Exact caps keep the star language rare at every breakpoint. Candidates
+      // also avoid the central copy area, so they remain peripheral punctuation.
+      const starLimit = mobile ? 4 : this.preferences.constrained ? 6 : 9;
+      const starCycle = mobile ? 17 : 20.5;
+      const starCandidates = this.blocks
+        .filter((block) => {
+          const inCopySafeArea =
+            block.x > this.width * 0.22 &&
+            block.x < this.width * 0.78 &&
+            block.y > this.height * 0.27 &&
+            block.y < this.height * 0.76;
+          return !block.anchor && !inCopySafeArea;
+        })
+        .sort((a, b) => b.starSeed - a.starSeed)
+        .slice(0, starLimit);
+
+      starCandidates.forEach((block, index) => {
+        block.starEligible = true;
+        block.starPeriod = starCycle;
+        block.starDuration = 1.15 + (index % 3) * 0.14;
+        block.starOffset =
+          (index * (starCycle / starLimit) + (block.starSeed - 0.5) * 0.24 + starCycle) % starCycle;
+      });
     }
   }
 
@@ -515,6 +537,29 @@ class HeroMatrix {
     context.restore();
   }
 
+  getStarPulse(block, motionSeconds) {
+    if (!block.starEligible || this.preferences.reduced) return 0;
+    const localTime = (motionSeconds + block.starOffset) % block.starPeriod;
+    if (localTime >= block.starDuration) return 0;
+    const progress = localTime / block.starDuration;
+    return Math.pow(Math.sin(progress * Math.PI), 2);
+  }
+
+  drawFourPointStar(context, radius) {
+    const inner = radius * 0.16;
+    context.beginPath();
+    context.moveTo(0, -radius);
+    context.lineTo(inner, -inner);
+    context.lineTo(radius, 0);
+    context.lineTo(inner, inner);
+    context.lineTo(0, radius);
+    context.lineTo(-inner, inner);
+    context.lineTo(-radius, 0);
+    context.lineTo(-inner, -inner);
+    context.closePath();
+    context.fill();
+  }
+
   onScroll() {
     const rect = this.hero.getBoundingClientRect();
     const distance = Math.max(window.innerHeight * 0.72, this.hero.offsetHeight * 0.78);
@@ -594,6 +639,7 @@ class HeroMatrix {
       let rotation;
       let shimmer = 1;
       let localScale = 1;
+      let starPulse = 0;
 
       if (blueStage) {
         // Photons wander on independent, non-looping paths. Only a tiny subset
@@ -608,9 +654,10 @@ class HeroMatrix {
           Math.sin(motionSeconds * (block.detailSpeed * 0.81) + block.phase * 0.71) * block.orbitY * 0.34 +
           Math.cos(motionSeconds * 0.13 + block.phase * 0.57) * block.wander * 0.72;
         const shimmerWave = (Math.sin(motionSeconds * (0.35 + block.motionSpeedY * 0.31) + block.phase * 0.81) + 1) * 0.5;
-        const flashWave = block.spark > 0.989
+        const flashWave = block.spark > 0.9985
           ? Math.pow(Math.max(0, Math.sin(motionSeconds * block.flashSpeed + block.flashPhase)), 22)
           : 0;
+        starPulse = this.getStarPulse(block, motionSeconds) * motionWeight;
         x = block.x + horizontalTremor * motionWeight;
         y = block.y + verticalTremor * motionWeight;
         rotation = block.rotation + Math.sin(motionSeconds * (0.42 + block.motionSpeedX * 0.19) + block.phase) * 0.022 * motionWeight;
@@ -646,7 +693,7 @@ class HeroMatrix {
       context.globalAlpha = opacity;
       context.translate(x + block.size / 2, y + block.size / 2);
       context.rotate(rotation);
-      const opticalSpark = blueStage && opticalStrength > 0.38 && (block.anchor || block.spark > 0.985);
+      const opticalSpark = blueStage && opticalStrength > 0.38 && (block.anchor || block.spark > 0.9985);
       if ((block.anchor || opticalSpark) && !this.preferences.constrained) {
         context.shadowColor = opticalSpark
           ? `rgba(218, 240, 255, ${0.52 + opticalStrength * 0.34})`
@@ -657,21 +704,33 @@ class HeroMatrix {
         context.shadowOffsetY = 2;
       }
       const renderedSize = block.size * localScale;
+      const squareOpacity = opacity * (1 - starPulse * 0.88);
+      context.globalAlpha = squareOpacity;
       context.fillStyle = block.color;
       context.fillRect(-renderedSize / 2, -renderedSize / 2, renderedSize, renderedSize);
       if (opticalStrength > 0.025) {
         context.shadowColor = "transparent";
         context.globalCompositeOperation = "screen";
-        context.globalAlpha = Math.min(1, opacity * opticalStrength * (0.72 + opticalPulse * 0.18));
+        context.globalAlpha = Math.min(1, squareOpacity * opticalStrength * (0.72 + opticalPulse * 0.18));
         context.fillStyle = opticalStrength > 0.58 ? "#f7fcff" : "#c4e4ff";
         context.fillRect(-renderedSize / 2, -renderedSize / 2, renderedSize, renderedSize);
         context.globalCompositeOperation = "source-over";
-        context.globalAlpha = opacity;
+        context.globalAlpha = squareOpacity;
       }
       if (renderedSize > 7) {
         context.shadowColor = "transparent";
         context.fillStyle = "rgba(255,255,255,0.34)";
         context.fillRect(-renderedSize / 2 + 1, -renderedSize / 2 + 1, Math.max(1, renderedSize - 2), 1);
+      }
+      if (starPulse > 0.002) {
+        const starRadius = Math.max(5.4, renderedSize * 1.2) * (0.74 + starPulse * 0.26);
+        context.globalCompositeOperation = "source-over";
+        context.globalAlpha = opacity * starPulse;
+        context.shadowColor = `rgba(255, 255, 255, ${0.54 + starPulse * 0.34})`;
+        context.shadowBlur = 7 + starPulse * 9;
+        context.shadowOffsetY = 0;
+        context.fillStyle = "#ffffff";
+        this.drawFourPointStar(context, starRadius);
       }
       context.restore();
     });
