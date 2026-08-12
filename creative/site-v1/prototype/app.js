@@ -1,8 +1,14 @@
 const VISUAL_LOCK_STATIC = true;
 const HERO_MATRIX_LIVE = true;
-const CAPTURE_MODE = new URLSearchParams(window.location.search).has("capture");
+const PAGE_PARAMS = new URLSearchParams(window.location.search);
+const HERO_VARIANT = PAGE_PARAMS.get("hero") === "a" ? "a" : "b";
+const CAPTURE_MODE = PAGE_PARAMS.has("capture");
+const THEME_STORAGE_KEY = "purify-theme";
+const SYSTEM_THEME_MEDIA = window.matchMedia("(prefers-color-scheme: dark)");
+const THEME_COLORS = { light: "#fcfcf9", dark: "#0a111b" };
 
 if (CAPTURE_MODE) document.documentElement.classList.add("capture-mode");
+document.documentElement.dataset.heroVariant = HERO_VARIANT;
 
 const copy = {
   en: {
@@ -11,12 +17,16 @@ const copy = {
     "nav.vision": "Vision",
     "nav.journal": "Journal",
     "nav.docs": "Docs",
+    "nav.signIn": "Sign in",
+    "nav.trial": "Try Purify",
     "nav.menu": "Menu",
+    "theme.dark": "Switch to dark mode",
+    "theme.light": "Switch to light mode",
     "hero.eyebrow": "Purify Search",
     "hero.title": "Search is how intelligence<br />meets the world.",
     "hero.lead":
       "Purify Search is building a path from the open, changing web to context AI systems can inspect, update, and use.",
-    "hero.primary": "Build with Purify Search",
+    "hero.primary": "Try Purify",
     "hero.secondary": "Read our vision",
     "origin.kicker": "The world, first",
     "origin.title": "Before it becomes data,<br />it is the world in motion.",
@@ -69,7 +79,7 @@ const copy = {
     "future.builders": "For builders solving harder problems.",
     "future.systems": "For intelligent systems working alongside people.",
     "future.final": "For every intelligence working on humanity’s next chapter.",
-    "future.primary": "Build with Purify Search",
+    "future.primary": "Try Purify",
     "future.secondary": "Follow our work",
     "footer.note": "Search for intelligence that stays connected to the world.",
     "footer.product": "PRODUCT",
@@ -86,12 +96,16 @@ const copy = {
     "nav.vision": "愿景",
     "nav.journal": "手记",
     "nav.docs": "文档",
+    "nav.signIn": "登录",
+    "nav.trial": "试用 Purify",
     "nav.menu": "菜单",
+    "theme.dark": "切换到暗黑模式",
+    "theme.light": "切换到明亮模式",
     "hero.eyebrow": "Purify Search",
     "hero.title": "搜索，是智能<br />理解世界的方式。",
     "hero.lead":
       "Purify Search 正在建立一条通往开放且持续变化的网络之路，把其中的信息转化为 AI 系统能够检查、更新并使用的上下文。",
-    "hero.primary": "使用 Purify Search 构建",
+    "hero.primary": "试用 Purify",
     "hero.secondary": "阅读我们的愿景",
     "origin.kicker": "世界在先",
     "origin.title": "在成为数据之前，<br />它是流动的世界。",
@@ -138,7 +152,7 @@ const copy = {
     "future.builders": "献给解决更困难问题的建设者。",
     "future.systems": "献给与人共同工作的智能系统。",
     "future.final": "献给每一种参与书写人类下一章的智能。",
-    "future.primary": "使用 Purify Search 构建",
+    "future.primary": "试用 Purify",
     "future.secondary": "关注我们的进展",
     "footer.note": "让智能通过搜索，始终与真实世界保持连接。",
     "footer.product": "产品",
@@ -175,7 +189,7 @@ const evidenceStages = {
     srcset: "../assets/abstract/resolved-fact-v2-mobile.webp 720w, ../assets/abstract/resolved-fact-v2.webp 1254w",
     label: { en: "STATE 03 / SELF-HEAL", zh: "状态 03 / 自愈" },
     alt: {
-      en: "Pale material layers converge around one resolved mineral-blue square",
+      en: "Pale material layers converge around one resolved Signal Blue square",
       zh: "浅色材料层在一个明确的矿物蓝方块周围汇聚"
     }
   }
@@ -209,8 +223,12 @@ const smoothstep = (from, to, value) => {
   return progress * progress * (3 - 2 * progress);
 };
 const easeOut = (value) => 1 - Math.pow(1 - clamp(value), 3);
+const cssColor = (token, fallback) =>
+  getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback;
 
 let locale = "en";
+let activeTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+let hasManualTheme = false;
 let activeEvidenceStage = "search";
 let activeEvidencePhase = "none";
 let evidenceController;
@@ -256,7 +274,6 @@ class HeroMatrix {
     this.visible = true;
     this.pageVisible = !document.hidden;
     this.scrollProgress = 0;
-    this.pointer = { active: false, x: 0, y: 0 };
 
     this.stage.replaceChildren(this.canvas);
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -271,13 +288,7 @@ class HeroMatrix {
     this.visibilityObserver.observe(this.hero);
 
     this.onScroll = this.onScroll.bind(this);
-    this.onPointerMove = this.onPointerMove.bind(this);
-    this.onPointerLeave = () => {
-      this.pointer.active = false;
-    };
     window.addEventListener("scroll", this.onScroll, { passive: true });
-    this.stage.addEventListener("pointermove", this.onPointerMove, { passive: true });
-    this.stage.addEventListener("pointerleave", this.onPointerLeave);
     this.resize();
     this.onScroll();
     this.syncPlayback();
@@ -289,6 +300,11 @@ class HeroMatrix {
     this.buildBlocks();
     this.draw();
     this.syncPlayback();
+  }
+
+  refreshTheme() {
+    this.buildBlocks();
+    this.draw();
   }
 
   setPageVisible(visible) {
@@ -317,32 +333,75 @@ class HeroMatrix {
   buildBlocks() {
     const random = seededRandom(130853);
     const mobile = this.width < 768;
+    const blueStage = HERO_VARIANT === "b";
     const columns = mobile
       ? 52
-      : this.preferences.constrained
-        ? 82
-        : Math.min(118, Math.max(96, Math.floor(this.width / 13.5)));
-    const rows = mobile ? 26 : this.preferences.constrained ? 30 : 34;
-    const tones = ["#a8d2dc", "#78b6c8", "#4c96b3", "#287995", "#105975", "#063f59"];
+      : blueStage
+        ? this.preferences.constrained
+          ? 112
+          : Math.min(172, Math.max(136, Math.floor(this.width / 9)))
+        : this.preferences.constrained
+          ? 82
+          : Math.min(118, Math.max(96, Math.floor(this.width / 13.5)));
+    const rows = mobile
+      ? 26
+      : blueStage
+        ? this.preferences.constrained
+          ? 46
+          : Math.min(64, Math.max(50, Math.floor(this.height / 12)))
+        : this.preferences.constrained
+          ? 30
+          : 34;
+    const tones = blueStage
+      ? [
+          cssColor("--color-data-highlight", "#eaf7f9"),
+          cssColor("--color-data-quiet", "#d4eff4"),
+          cssColor("--color-data-muted", "#a9dce7"),
+          cssColor("--color-data-default", "#79c2d3"),
+          cssColor("--color-data-strong", "#3d9ab6"),
+          cssColor("--color-data-depth", "#04445f")
+        ]
+      : ["#a8d2dc", "#78b6c8", "#4c96b3", "#287995", "#105975", "#063f59"];
     this.blocks = [];
 
     for (let row = 0; row < rows; row += 1) {
       for (let column = 0; column < columns; column += 1) {
         const wave = (Math.sin(column * 0.51 + row * 0.69) + 1) * 0.5;
         const rowProgress = row / Math.max(1, rows - 1);
-        const density = clamp(0.92 - rowProgress * 0.24 + wave * 0.07, 0.58, 0.96);
+        const density = blueStage
+          ? clamp(0.94 - rowProgress * 0.08 + wave * 0.05, 0.8, 0.97)
+          : clamp(0.92 - rowProgress * 0.24 + wave * 0.07, 0.58, 0.96);
         if (random() > density) continue;
 
-        const anchor = random() > 0.93;
-        const baseSize = mobile ? 3 : 3.4;
-        const size = anchor ? baseSize + 5 + random() * 5.4 : baseSize + random() * 3.8;
+        const anchor = random() > (blueStage ? 0.97 : 0.93);
+        const baseSize = mobile ? 3 : blueStage ? 2.1 : 3.4;
+        const size = anchor
+          ? baseSize + (blueStage ? 3 : 5) + random() * (blueStage ? 4 : 5.4)
+          : baseSize + random() * (blueStage ? 2.4 : 3.8);
         const x = (column / Math.max(1, columns - 1)) * this.width + (random() - 0.5) * 8;
-        const y = rowProgress * this.height * 0.96 + (random() - 0.5) * 8;
+        const y = blueStage
+          ? rowProgress * this.height * 1.025 - this.height * 0.006 + (random() - 0.5) * 8
+          : rowProgress * this.height * 0.96 + (random() - 0.5) * 8;
         const verticalFade = 1 - Math.pow(rowProgress, 1.28);
         const alignmentEligible = random() > 0.82 && y < this.height * 0.84;
         const alignmentY = this.height * (0.34 + Math.sin((x / this.width) * Math.PI * 2.2) * 0.045) + (random() - 0.5) * 64;
-        const toneIndex = Math.min(tones.length - 1, Math.floor(Math.pow(random(), 0.78) * tones.length));
-        const baseOpacity = (0.34 + random() * 0.62) * (0.46 + verticalFade * 0.54);
+        const toneRoll = random();
+        const toneIndex = blueStage
+          ? toneRoll < 0.08
+            ? 0
+            : toneRoll < 0.24
+              ? 1
+              : toneRoll < 0.52
+                ? 2
+                : toneRoll < 0.78
+                  ? 3
+                  : toneRoll < 0.93
+                    ? 4
+                    : 5
+          : Math.min(tones.length - 1, Math.floor(Math.pow(toneRoll, 0.78) * tones.length));
+        const baseOpacity = blueStage
+          ? (0.22 + random() * 0.56) * (0.7 + verticalFade * 0.3)
+          : (0.34 + random() * 0.62) * (0.46 + verticalFade * 0.54);
 
         this.blocks.push({
           x,
@@ -353,9 +412,18 @@ class HeroMatrix {
           opacity: Math.min(1, baseOpacity * (anchor ? 1.08 : 1)),
           rotation: (random() - 0.5) * 0.052,
           phase: random() * Math.PI * 2,
+          spark: random(),
           layer: Math.floor(random() * 3),
           band: Math.min(11, Math.floor((column / columns) * 8 + (row / rows) * 4)),
           drift: random() > 0.54,
+          orbitX: 0.9 + random() * 4.8,
+          orbitY: 0.55 + random() * 3.35,
+          motionSpeedX: 0.34 + random() * 1.31,
+          motionSpeedY: 0.28 + random() * 1.17,
+          detailSpeed: 1.15 + random() * 2.7,
+          wander: 0.35 + random() * 1.9,
+          flashSpeed: 0.24 + random() * 0.5,
+          flashPhase: random() * Math.PI * 2,
           rowProgress,
           alignmentEligible,
           alignmentY
@@ -364,12 +432,87 @@ class HeroMatrix {
     }
   }
 
-  onPointerMove(event) {
-    if (this.preferences.reduced || this.preferences.constrained || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    const rect = this.stage.getBoundingClientRect();
-    this.pointer.active = true;
-    this.pointer.x = event.clientX - rect.left;
-    this.pointer.y = event.clientY - rect.top;
+  getOpticalStrength(x, y) {
+    if (HERO_VARIANT !== "b") return 0;
+    const mobile = this.width < 768;
+    const centerX = this.width * 0.5;
+    const centerY = this.height * 1.035;
+    const radiusX = this.width * (mobile ? 0.27 : 0.22);
+    const radiusY = this.height * (mobile ? 0.22 : 0.24);
+    const dx = (x - centerX) / radiusX;
+    const dy = (y - centerY) / radiusY;
+    return 1 - smoothstep(0.08, 1, Math.hypot(dx, dy));
+  }
+
+  drawEllipticalGlow(context, {
+    centerX,
+    centerY,
+    radiusX,
+    radiusY,
+    stops
+  }) {
+    context.save();
+    context.translate(centerX, centerY);
+    context.scale(1, radiusY / radiusX);
+    const gradient = context.createRadialGradient(0, 0, 0, 0, 0, radiusX);
+    stops.forEach(([offset, color]) => gradient.addColorStop(offset, color));
+    context.fillStyle = gradient;
+    context.fillRect(-radiusX, -radiusX, radiusX * 2, radiusX * 2);
+    context.restore();
+  }
+
+  drawOpticalBloom(context, motionSeconds, exitFade) {
+    if (HERO_VARIANT !== "b" || exitFade <= 0.002) return;
+    const mobile = this.width < 768;
+    const breath = this.preferences.reduced ? 1 : 0.97 + Math.sin(motionSeconds * 0.42) * 0.03;
+
+    context.save();
+    context.globalCompositeOperation = "screen";
+    context.globalAlpha = exitFade;
+
+    // A stage-sized fluorescent field: the surface itself carries light,
+    // rather than making every photon flash at once.
+    this.drawEllipticalGlow(context, {
+      centerX: this.width * 0.5,
+      centerY: this.height * 0.56,
+      radiusX: this.width * (mobile ? 0.72 : 0.68),
+      radiusY: this.height * (mobile ? 0.9 : 0.86),
+      stops: [
+        [0, `rgba(122, 170, 255, ${0.2 * breath})`],
+        [0.46, `rgba(67, 129, 255, ${0.14 * breath})`],
+        [0.76, `rgba(23, 101, 255, ${0.06 * breath})`],
+        [1, "rgba(23, 101, 255, 0)"]
+      ]
+    });
+
+    this.drawEllipticalGlow(context, {
+      centerX: this.width * 0.5,
+      centerY: this.height * 1.07,
+      radiusX: this.width * (mobile ? 0.45 : 0.4),
+      radiusY: this.height * (mobile ? 0.34 : 0.37),
+      stops: [
+        [0, `rgba(184, 220, 255, ${0.46 * breath})`],
+        [0.34, `rgba(122, 170, 255, ${0.32 * breath})`],
+        [0.68, `rgba(67, 129, 255, ${0.14 * breath})`],
+        [1, "rgba(23, 101, 255, 0)"]
+      ]
+    });
+
+    this.drawEllipticalGlow(context, {
+      centerX: this.width * 0.5,
+      centerY: this.height * 1.035,
+      radiusX: this.width * (mobile ? 0.28 : 0.235),
+      radiusY: this.height * (mobile ? 0.22 : 0.24),
+      stops: [
+        [0, `rgba(252, 254, 255, ${0.99 * breath})`],
+        [0.14, `rgba(232, 246, 255, ${0.9 * breath})`],
+        [0.34, `rgba(174, 215, 255, ${0.68 * breath})`],
+        [0.64, `rgba(82, 157, 255, ${0.3 * breath})`],
+        [1, "rgba(23, 101, 255, 0)"]
+      ]
+    });
+
+    context.restore();
   }
 
   onScroll() {
@@ -411,6 +554,7 @@ class HeroMatrix {
   draw() {
     if (!this.context || !this.width || !this.height) return;
     const context = this.context;
+    const blueStage = HERO_VARIANT === "b";
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, this.canvas.width, this.canvas.height);
     context.scale(this.dpr, this.dpr);
@@ -418,6 +562,7 @@ class HeroMatrix {
     const loopDuration = 14000;
     const loopTime = this.preferences.reduced ? 7400 : Math.max(0, this.elapsed - 920) % loopDuration;
     const loopSeconds = loopTime / 1000;
+    const motionSeconds = this.preferences.reduced ? 7.4 : Math.max(0, this.elapsed - 920) / 1000;
     const alignment =
       loopSeconds < 4.8
         ? 0
@@ -435,53 +580,98 @@ class HeroMatrix {
     const exitWeight = smoothstep(0.55, 0.88, this.scrollProgress);
     const exitFade = 1 - smoothstep(0.62, 1, this.scrollProgress);
 
+    // The optical core lives inside the matrix canvas. Nearby photons inherit
+    // its brightness below, so the light reads as part of the data field.
+    this.drawOpticalBloom(context, motionSeconds, exitFade);
+
     this.blocks.forEach((block) => {
       const entryStart = 80 + block.band * 22;
       const entry = this.preferences.reduced ? 1 : easeOut((this.elapsed - entryStart) / 500);
       if (entry <= 0) return;
 
-      const driftAmplitude = (block.drift ? 2.6 + signalRise * 7.2 : 0.7 + signalRise * 1.6) * seamEnvelope * loopWeight;
-      const flow = Math.sin(loopSeconds * 0.82 + block.rowProgress * Math.PI * 3.2 + block.phase * 0.22);
-      let x = block.x + Math.cos(loopSeconds * 0.82 + block.phase) * driftAmplitude + flow * signalRise * 1.8;
-      let y = block.y + Math.sin(loopSeconds * 0.66 + block.phase * 1.17) * driftAmplitude * 0.76;
-      let rotation = block.rotation + Math.sin(loopSeconds * 0.52 + block.phase) * 0.027 * signalRise * loopWeight;
+      let x;
+      let y;
+      let rotation;
+      let shimmer = 1;
+      let localScale = 1;
 
-      if (block.alignmentEligible) {
-        const alignmentWeight = alignment * 0.78 * alignmentMotionWeight;
-        y = lerp(y, block.alignmentY, alignmentWeight);
-        rotation = lerp(rotation, 0, alignmentWeight);
-      }
+      if (blueStage) {
+        // Photons wander on independent, non-looping paths. Only a tiny subset
+        // emits a narrow flash; the field never travels as a synchronized group.
+        const motionWeight = this.preferences.reduced ? 0 : loopWeight;
+        const horizontalTremor =
+          Math.sin(motionSeconds * block.motionSpeedX + block.phase) * block.orbitX +
+          Math.sin(motionSeconds * block.detailSpeed + block.phase * 2.17) * block.orbitX * 0.28 +
+          Math.sin(motionSeconds * 0.17 + block.phase * 0.43) * block.wander;
+        const verticalTremor =
+          Math.cos(motionSeconds * block.motionSpeedY + block.phase * 1.31) * block.orbitY +
+          Math.sin(motionSeconds * (block.detailSpeed * 0.81) + block.phase * 0.71) * block.orbitY * 0.34 +
+          Math.cos(motionSeconds * 0.13 + block.phase * 0.57) * block.wander * 0.72;
+        const shimmerWave = (Math.sin(motionSeconds * (0.35 + block.motionSpeedY * 0.31) + block.phase * 0.81) + 1) * 0.5;
+        const flashWave = block.spark > 0.989
+          ? Math.pow(Math.max(0, Math.sin(motionSeconds * block.flashSpeed + block.flashPhase)), 22)
+          : 0;
+        x = block.x + horizontalTremor * motionWeight;
+        y = block.y + verticalTremor * motionWeight;
+        rotation = block.rotation + Math.sin(motionSeconds * (0.42 + block.motionSpeedX * 0.19) + block.phase) * 0.022 * motionWeight;
+        shimmer = 1 - motionWeight * 0.06 + shimmerWave * 0.1 * motionWeight + flashWave * 0.9 * motionWeight;
+        localScale = 1 + flashWave * (block.anchor ? 0.58 : 0.42) * motionWeight;
+      } else {
+        const driftAmplitude = (block.drift ? 2.6 + signalRise * 7.2 : 0.7 + signalRise * 1.6) * seamEnvelope * loopWeight;
+        const flow = Math.sin(loopSeconds * 0.82 + block.rowProgress * Math.PI * 3.2 + block.phase * 0.22);
+        x = block.x + Math.cos(loopSeconds * 0.82 + block.phase) * driftAmplitude + flow * signalRise * 1.8;
+        y = block.y + Math.sin(loopSeconds * 0.66 + block.phase * 1.17) * driftAmplitude * 0.76;
+        rotation = block.rotation + Math.sin(loopSeconds * 0.52 + block.phase) * 0.027 * signalRise * loopWeight;
 
-      if (this.pointer.active && loopWeight > 0) {
-        const dx = x - this.pointer.x;
-        const dy = y - this.pointer.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance > 0 && distance < 108) {
-          const force = (1 - distance / 108) * 7;
-          x += (dx / distance) * force;
-          y += (dy / distance) * force;
+        if (block.alignmentEligible) {
+          const alignmentWeight = alignment * 0.78 * alignmentMotionWeight;
+          y = lerp(y, block.alignmentY, alignmentWeight);
+          rotation = lerp(rotation, 0, alignmentWeight);
         }
       }
 
       y -= [8, 14, 22][block.layer] * exitWeight;
-      const opacity = block.opacity * entry * exitFade;
+      const opticalStrength = blueStage ? this.getOpticalStrength(x, y) : 0;
+      const opticalPulse = this.preferences.reduced
+        ? 1
+        : 0.94 + Math.sin(motionSeconds * 0.67 + block.phase * 0.46) * 0.06;
+      localScale *= 1 + opticalStrength * (block.anchor ? 0.42 : 0.26) * opticalPulse;
+      const opacity = Math.min(
+        1,
+        block.opacity * entry * exitFade * shimmer + opticalStrength * 0.34 * entry * exitFade
+      );
       if (opacity <= 0.002) return;
 
       context.save();
       context.globalAlpha = opacity;
       context.translate(x + block.size / 2, y + block.size / 2);
       context.rotate(rotation);
-      if (block.anchor && !this.preferences.constrained) {
-        context.shadowColor = "rgba(35, 104, 129, 0.18)";
-        context.shadowBlur = 6;
+      const opticalSpark = blueStage && opticalStrength > 0.38 && (block.anchor || block.spark > 0.985);
+      if ((block.anchor || opticalSpark) && !this.preferences.constrained) {
+        context.shadowColor = opticalSpark
+          ? `rgba(218, 240, 255, ${0.52 + opticalStrength * 0.34})`
+          : blueStage
+            ? "rgba(190, 225, 255, 0.46)"
+            : "rgba(35, 104, 129, 0.18)";
+        context.shadowBlur = opticalSpark ? 10 + opticalStrength * 9 : blueStage ? 9 : 6;
         context.shadowOffsetY = 2;
       }
+      const renderedSize = block.size * localScale;
       context.fillStyle = block.color;
-      context.fillRect(-block.size / 2, -block.size / 2, block.size, block.size);
-      if (block.size > 7) {
+      context.fillRect(-renderedSize / 2, -renderedSize / 2, renderedSize, renderedSize);
+      if (opticalStrength > 0.025) {
+        context.shadowColor = "transparent";
+        context.globalCompositeOperation = "screen";
+        context.globalAlpha = Math.min(1, opacity * opticalStrength * (0.72 + opticalPulse * 0.18));
+        context.fillStyle = opticalStrength > 0.58 ? "#f7fcff" : "#c4e4ff";
+        context.fillRect(-renderedSize / 2, -renderedSize / 2, renderedSize, renderedSize);
+        context.globalCompositeOperation = "source-over";
+        context.globalAlpha = opacity;
+      }
+      if (renderedSize > 7) {
         context.shadowColor = "transparent";
         context.fillStyle = "rgba(255,255,255,0.34)";
-        context.fillRect(-block.size / 2 + 1, -block.size / 2 + 1, Math.max(1, block.size - 2), 1);
+        context.fillRect(-renderedSize / 2 + 1, -renderedSize / 2 + 1, Math.max(1, renderedSize - 2), 1);
       }
       context.restore();
     });
@@ -508,7 +698,6 @@ class MemoryField {
     this.visible = false;
     this.pageVisible = !document.hidden;
     this.state = "idle";
-    this.pointer = { active: false, x: 0, y: 0 };
 
     this.stage.replaceChildren(this.canvas);
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -523,18 +712,6 @@ class MemoryField {
       { threshold: [0, 0.15, 0.2, 0.35, 0.6] }
     );
     this.visibilityObserver.observe(this.field);
-
-    this.stage.addEventListener("pointermove", (event) => {
-      if (this.preferences.reduced || this.preferences.constrained || (this.state !== "dense" && this.state !== "settled")) return;
-      const rect = this.stage.getBoundingClientRect();
-      this.pointer.active = true;
-      this.pointer.x = event.clientX - rect.left;
-      this.pointer.y = event.clientY - rect.top;
-      if (this.settled) this.draw();
-    });
-    this.stage.addEventListener("pointerleave", () => {
-      this.pointer.active = false;
-    });
     this.resize();
   }
 
@@ -712,17 +889,6 @@ class MemoryField {
         opacity *= point.kind === "feature" ? 1 : 0.96;
       }
 
-      if ((state === "dense" || state === "settled") && this.pointer.active) {
-        const dx = x - this.pointer.x;
-        const dy = y - this.pointer.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance > 0 && distance < 84) {
-          const force = (1 - distance / 84) * 5;
-          x += (dx / distance) * force;
-          y += (dy / distance) * force;
-        }
-      }
-
       if (opacity <= 0.005) return;
       context.beginPath();
       context.globalAlpha = opacity;
@@ -748,6 +914,10 @@ class MemoryToEvidenceBridge {
     this.canvas.className = "technology-bridge-canvas";
     this.canvas.setAttribute("aria-hidden", "true");
     this.context = this.canvas.getContext("2d", { alpha: true });
+    this.colors = {
+      memory: cssColor("--memory-indigo", "#6474d2"),
+      evidence: cssColor("--color-data-strong", "#3d9ab6")
+    };
     this.section.prepend(this.canvas);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.section);
@@ -773,6 +943,15 @@ class MemoryToEvidenceBridge {
     this.width = 0;
     this.resize();
     this.syncPlayback();
+  }
+
+  refreshTheme() {
+    this.colors = {
+      memory: cssColor("--memory-indigo", "#6474d2"),
+      evidence: cssColor("--color-data-strong", "#3d9ab6")
+    };
+    this.width = 0;
+    this.resize();
   }
 
   setPageVisible(visible) {
@@ -853,7 +1032,7 @@ class MemoryToEvidenceBridge {
       const y = lerp(fragment.startY, fragment.endY, progress);
       const opacity = Math.sin(progress * Math.PI) * 0.48;
       context.globalAlpha = opacity;
-      context.fillStyle = progress < 0.48 ? "#6474d2" : "#4c96b3";
+      context.fillStyle = progress < 0.48 ? this.colors.memory : this.colors.evidence;
       if (progress < 0.48) {
         context.beginPath();
         context.arc(x, y, fragment.size * (1 - progress * 0.28), 0, Math.PI * 2);
@@ -1128,6 +1307,59 @@ class EvidenceDemo {
   }
 }
 
+function readStoredTheme() {
+  try {
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return stored === "dark" || stored === "light" ? stored : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function syncThemeControl() {
+  const toggle = document.querySelector("[data-theme-toggle]");
+  const label = activeTheme === "dark" ? copy[locale]["theme.light"] : copy[locale]["theme.dark"];
+  if (!toggle) return;
+  toggle.setAttribute("aria-label", label);
+  toggle.setAttribute("aria-pressed", String(activeTheme === "dark"));
+  const hiddenLabel = toggle.querySelector("[data-theme-label]");
+  if (hiddenLabel) hiddenLabel.textContent = label;
+}
+
+function applyTheme(nextTheme, { persist = false } = {}) {
+  activeTheme = nextTheme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = activeTheme;
+  document.documentElement.style.colorScheme = activeTheme;
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.content = THEME_COLORS[activeTheme];
+
+  if (persist) {
+    hasManualTheme = true;
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, activeTheme);
+    } catch (_) {
+      // File previews and privacy modes may make storage unavailable.
+    }
+  }
+
+  syncThemeControl();
+  document.dispatchEvent(new CustomEvent("purify:theme-change", { detail: { theme: activeTheme } }));
+}
+
+function setupTheme() {
+  const storedTheme = readStoredTheme();
+  hasManualTheme = Boolean(storedTheme);
+  applyTheme(storedTheme || document.documentElement.dataset.theme || (SYSTEM_THEME_MEDIA.matches ? "dark" : "light"));
+
+  document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
+    applyTheme(activeTheme === "dark" ? "light" : "dark", { persist: true });
+  });
+
+  SYSTEM_THEME_MEDIA.addEventListener("change", (event) => {
+    if (!hasManualTheme) applyTheme(event.matches ? "dark" : "light");
+  });
+}
+
 function applyLocale(nextLocale) {
   locale = nextLocale;
   const lang = nextLocale === "zh" ? "zh-CN" : "en";
@@ -1140,6 +1372,13 @@ function applyLocale(nextLocale) {
 
   document.querySelectorAll("[data-alt-en]").forEach((image) => {
     image.alt = nextLocale === "zh" ? image.dataset.altZh : image.dataset.altEn;
+  });
+
+  document.querySelectorAll("[data-auth-link]").forEach((link) => {
+    const params = new URLSearchParams();
+    if (link.dataset.authLink === "signup") params.set("mode", "signup");
+    if (nextLocale === "zh") params.set("lang", "zh");
+    link.href = `./login.html${params.size ? `?${params}` : ""}`;
   });
 
   const toggle = document.querySelector("[data-language-toggle]");
@@ -1163,6 +1402,7 @@ function applyLocale(nextLocale) {
   if (soundButton) {
     soundButton.textContent = soundButton.dataset.soundEnabled === "true" ? copy[nextLocale]["origin.mute"] : copy[nextLocale]["origin.sound"];
   }
+  syncThemeControl();
 }
 
 function setupMenu() {
@@ -1394,6 +1634,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.documentElement.classList.toggle("motion-reduced", preferences.reduced);
   document.documentElement.classList.toggle("motion-constrained", preferences.constrained);
 
+  setupTheme();
   setupMenu();
   setupSectionReveals(preferences);
 
@@ -1408,6 +1649,10 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   const memoryBridge = new MemoryToEvidenceBridge(document.querySelector("#technology"), preferences);
   evidenceController = new EvidenceDemo(document.querySelector("[data-evidence-demo]"), preferences);
+  document.addEventListener("purify:theme-change", () => {
+    heroMotion.refreshTheme();
+    memoryBridge.refreshTheme();
+  });
   const futureFreezeObserver = new IntersectionObserver(
     ([entry]) => {
       if (!entry.isIntersecting) return;

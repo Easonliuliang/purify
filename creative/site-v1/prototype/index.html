@@ -7,7 +7,23 @@
       name="description"
       content="Purify Search connects AI systems to the open, changing web through inspectable evidence."
     />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#fcfcf9" />
+    <script>
+      (() => {
+        let savedTheme = null;
+        try {
+          savedTheme = window.localStorage.getItem("purify-theme");
+        } catch (_) {
+          savedTheme = null;
+        }
+        const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        const initialTheme = savedTheme === "dark" || savedTheme === "light" ? savedTheme : systemTheme;
+        document.documentElement.dataset.theme = initialTheme;
+        document.documentElement.style.colorScheme = initialTheme;
+        document.querySelector('meta[name="theme-color"]').content = initialTheme === "dark" ? "#0a111b" : "#fcfcf9";
+      })();
+    </script>
     <title>Purify Search — Search is how intelligence meets the world.</title>
     <link
       rel="preload"
@@ -41,17 +57,23 @@
           <a href="#technology" data-copy="nav.technology">Technology</a>
           <a href="#vision" data-copy="nav.vision">Vision</a>
           <a href="https://purify.verifly.pro/blog" target="_blank" rel="noreferrer" data-copy="nav.journal">Journal</a>
+          <a href="https://github.com/Easonliuliang/purify#api" target="_blank" rel="noreferrer">
+            <span data-copy="nav.docs">Docs</span><span aria-hidden="true"> ↗</span>
+          </a>
         </nav>
 
         <div class="nav-actions">
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode">
+            <span class="theme-glyph theme-glyph-moon" aria-hidden="true">◐</span>
+            <span class="theme-glyph theme-glyph-sun" aria-hidden="true">☼</span>
+            <span class="sr-only" data-theme-label>Switch to dark mode</span>
+          </button>
           <button class="language-toggle" type="button" data-language-toggle aria-label="切换到中文">
             <span class="language-current">EN</span>
             <span class="language-divider" aria-hidden="true">/</span>
             <span class="language-next">中文</span>
           </button>
-          <a class="nav-docs" href="https://github.com/Easonliuliang/purify#api" target="_blank" rel="noreferrer">
-            <span data-copy="nav.docs">Docs</span><span aria-hidden="true"> ↗</span>
-          </a>
+          <a class="nav-sign-in" href="./login.html" data-auth-link="signin" data-copy="nav.signIn">Sign in</a>
           <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="mobile-menu">
             <span class="sr-only" data-copy="nav.menu">Menu</span>
             <span></span><span></span>
@@ -67,36 +89,39 @@
         <a href="https://github.com/Easonliuliang/purify#api" target="_blank" rel="noreferrer">
           <span data-copy="nav.docs">Docs</span><span aria-hidden="true"> ↗</span>
         </a>
+        <a href="./login.html" data-auth-link="signin" data-copy="nav.signIn">Sign in</a>
+        <a class="mobile-trial" href="./login.html?mode=signup" data-auth-link="signup" data-copy="nav.trial">Try Purify</a>
       </nav>
     </header>
 
     <main id="main">
       <section class="hero" id="top" aria-labelledby="hero-title" data-hero>
-        <div class="hero-matrix" data-hero-matrix aria-hidden="true"></div>
-        <div class="hero-fade" aria-hidden="true"></div>
+        <div class="hero-stage">
+          <div class="hero-matrix" data-hero-matrix aria-hidden="true"></div>
+          <div class="hero-fade" aria-hidden="true"></div>
 
-        <div class="hero-copy container">
-          <p class="eyebrow" data-copy="hero.eyebrow">Purify Search</p>
-          <h1 id="hero-title" data-copy="hero.title">Search is how intelligence<br />meets the world.</h1>
-          <p class="hero-lead" data-copy="hero.lead">
-            Purify Search is building a path from the open, changing web to context AI systems can inspect,
-            update, and use.
-          </p>
-          <div class="hero-actions">
-            <a
-              class="button button-primary"
-              href="https://github.com/Easonliuliang/purify#api"
-              target="_blank"
-              rel="noreferrer"
-              data-copy="hero.primary"
-            >Build with Purify Search</a>
-            <a class="text-link" href="#vision">
-              <span data-copy="hero.secondary">Read our vision</span><span aria-hidden="true"> ↓</span>
-            </a>
+          <div class="hero-copy container">
+            <p class="eyebrow" data-copy="hero.eyebrow">Purify Search</p>
+            <h1 id="hero-title" data-copy="hero.title">Search is how intelligence<br />meets the world.</h1>
+            <p class="hero-lead" data-copy="hero.lead">
+              Purify Search is building a path from the open, changing web to context AI systems can inspect,
+              update, and use.
+            </p>
+            <div class="hero-actions">
+              <a
+                class="button button-primary"
+                href="./login.html?mode=signup"
+                data-auth-link="signup"
+                data-copy="hero.primary"
+              >Try Purify</a>
+              <a class="text-link" href="#vision">
+                <span data-copy="hero.secondary">Read our vision</span><span aria-hidden="true"> ↓</span>
+              </a>
+            </div>
           </div>
-        </div>
 
-        <p class="scroll-cue" aria-hidden="true"><span>01</span><i></i><span>04</span></p>
+          <p class="scroll-cue" aria-hidden="true"><span>01</span><i></i><span>04</span></p>
+        </div>
       </section>
 
       <section class="origin section" id="origin" aria-labelledby="origin-title" data-motion-section="origin">
@@ -348,8 +373,8 @@
 
           <p class="future-final" data-copy="future.final" data-future-item>For every intelligence working on humanity’s next chapter.</p>
           <div class="future-actions" data-future-item>
-            <a class="button button-primary" href="https://github.com/Easonliuliang/purify#api" target="_blank" rel="noreferrer">
-              <span data-copy="future.primary">Build with Purify Search</span><span aria-hidden="true"> ↗</span>
+            <a class="button button-primary" href="./login.html?mode=signup" data-auth-link="signup">
+              <span data-copy="future.primary">Try Purify</span><span aria-hidden="true"> →</span>
             </a>
             <a class="text-link" href="https://purify.verifly.pro/blog" target="_blank" rel="noreferrer">
               <span data-copy="future.secondary">Follow our work</span><span aria-hidden="true"> →</span>
@@ -393,5 +418,6 @@
         <span data-copy="footer.made">Built for an open, changing world.</span>
       </div>
     </footer>
+
   </body>
 </html>
