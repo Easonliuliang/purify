@@ -221,15 +221,33 @@
   font-weight: 600;
 }
 
-.auth-provider {
+.auth-providers {
+  display: grid;
+  gap: 10px;
   margin-top: 34px;
+}
+
+.auth-provider {
   border: 1px solid var(--hairline);
   background: var(--surface-elevated);
+  color: var(--ink);
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.auth-provider:hover {
+  border-color: var(--color-brand-border);
+  background: color-mix(in srgb, var(--color-brand-surface) 42%, var(--surface-elevated));
 }
 
 .auth-provider svg {
   width: 18px;
+  height: 18px;
+  flex: none;
   fill: currentColor;
+}
+
+.auth-provider-google svg {
+  fill: initial;
 }
 
 .auth-divider {

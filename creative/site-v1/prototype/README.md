@@ -26,6 +26,7 @@ Brand and data colors are defined through the primitive ramp and semantic roles 
 - Self-hosted Newsreader, Geist, Geist Mono, Noto Serif SC, and Noto Sans SC
 - English and Simplified Chinese copy switch
 - Automatic light / dark theme with a persistent manual switch
+- Login prototype with Google, GitHub, and email entry points
 - Continuous light or near-black page surface with a deterministic Signal Blue photon field
 - Canvas-integrated optical core that illuminates the photon field itself instead of covering it
 - Nature, human measure, living evidence, and future chapters
