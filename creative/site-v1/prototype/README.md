@@ -29,7 +29,6 @@ Brand and data colors are defined through the primitive ramp and semantic roles 
 - Login prototype with Google, GitHub, and email entry points
 - Continuous light or near-black page surface with a deterministic Signal Blue photon field
 - Canvas-integrated optical core that illuminates the photon field itself instead of covering it
-- Concentrated cobalt-to-electric-blue-to-white fluorescent depth hierarchy
 - Light-only photons with one visible, reversible four-point star morph at a time
 - Nature, human measure, living evidence, and future chapters
 - Single-slot Search / Assimilation / Self-healing editorial visual selector
