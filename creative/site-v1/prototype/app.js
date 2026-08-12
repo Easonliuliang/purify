@@ -636,6 +636,7 @@ class HeroMatrix {
     // its brightness below, so the light reads as part of the data field.
     this.drawOpticalBloom(context, motionSeconds, exitFade);
 
+    const activeStars = [];
     this.blocks.forEach((block) => {
       const entryStart = 80 + block.band * 22;
       const entry = this.preferences.reduced ? 1 : easeOut((this.elapsed - entryStart) / 500);
@@ -731,30 +732,47 @@ class HeroMatrix {
       }
       if (starPulse > 0.002) {
         const starRadius =
-          Math.max(this.width < 768 ? 7.4 : 9, renderedSize * 1.65) * (0.78 + starPulse * 0.22);
+          Math.max(this.width < 768 ? 8.5 : 11, renderedSize * 1.7) * (0.78 + starPulse * 0.22);
         const starOpacity = Math.min(
           1,
           (0.84 + block.opacity * 0.16) * entry * exitFade * starPulse
         );
-        context.globalCompositeOperation = "source-over";
-        context.globalAlpha = starOpacity;
-        context.shadowColor = `rgba(255, 255, 255, ${0.54 + starPulse * 0.34})`;
-        context.shadowBlur = 11 + starPulse * 13;
-        context.shadowOffsetY = 0;
-        context.fillStyle = "#ffffff";
-        this.drawFourPointStar(context, starRadius);
-
-        context.shadowColor = "transparent";
-        context.globalAlpha = starOpacity * 0.42;
-        context.strokeStyle = "rgba(255, 255, 255, 0.92)";
-        context.lineWidth = 0.8;
-        context.beginPath();
-        context.moveTo(0, -starRadius * 1.42);
-        context.lineTo(0, starRadius * 1.42);
-        context.moveTo(-starRadius * 1.42, 0);
-        context.lineTo(starRadius * 1.42, 0);
-        context.stroke();
+        activeStars.push({
+          x: x + block.size / 2,
+          y: y + block.size / 2,
+          rotation,
+          radius: starRadius,
+          opacity: starOpacity,
+          pulse: starPulse
+        });
       }
+      context.restore();
+    });
+
+    // Stars are composited after the whole photon field so later squares can
+    // never cover them. The scheduler guarantees this list has at most one item.
+    activeStars.forEach((star) => {
+      context.save();
+      context.translate(star.x, star.y);
+      context.rotate(star.rotation);
+      context.globalCompositeOperation = "source-over";
+      context.globalAlpha = star.opacity;
+      context.shadowColor = `rgba(255, 255, 255, ${0.6 + star.pulse * 0.34})`;
+      context.shadowBlur = 14 + star.pulse * 16;
+      context.shadowOffsetY = 0;
+      context.fillStyle = "#ffffff";
+      this.drawFourPointStar(context, star.radius);
+
+      context.shadowColor = "transparent";
+      context.globalAlpha = star.opacity * 0.46;
+      context.strokeStyle = "rgba(255, 255, 255, 0.96)";
+      context.lineWidth = 0.9;
+      context.beginPath();
+      context.moveTo(0, -star.radius * 1.42);
+      context.lineTo(0, star.radius * 1.42);
+      context.moveTo(-star.radius * 1.42, 0);
+      context.lineTo(star.radius * 1.42, 0);
+      context.stroke();
       context.restore();
     });
   }
