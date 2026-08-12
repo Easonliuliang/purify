@@ -439,7 +439,12 @@ class HeroMatrix {
             block.x < this.width * 0.78 &&
             block.y > this.height * 0.27 &&
             block.y < this.height * 0.76;
-          return !block.anchor && !inCopySafeArea;
+          const safelyInsideStage =
+            block.x > this.width * 0.04 &&
+            block.x < this.width * 0.96 &&
+            block.y > this.height * 0.06 &&
+            block.y < this.height * 0.92;
+          return !block.anchor && safelyInsideStage && !inCopySafeArea;
         })
         .sort((a, b) => b.starSeed - a.starSeed)
         .slice(0, starLimit);
@@ -447,7 +452,7 @@ class HeroMatrix {
       starCandidates.forEach((block, index) => {
         block.starEligible = true;
         block.starPeriod = starCycle;
-        block.starDuration = 1.15 + (index % 3) * 0.14;
+        block.starDuration = 1.7 + (index % 3) * 0.08;
         block.starOffset =
           (index * (starCycle / starLimit) + (block.starSeed - 0.5) * 0.24 + starCycle) % starCycle;
       });
@@ -542,7 +547,9 @@ class HeroMatrix {
     const localTime = (motionSeconds + block.starOffset) % block.starPeriod;
     if (localTime >= block.starDuration) return 0;
     const progress = localTime / block.starDuration;
-    return Math.pow(Math.sin(progress * Math.PI), 2);
+    if (progress < 0.28) return smoothstep(0, 0.28, progress);
+    if (progress < 0.68) return 1;
+    return 1 - smoothstep(0.68, 1, progress);
   }
 
   drawFourPointStar(context, radius) {
@@ -704,7 +711,7 @@ class HeroMatrix {
         context.shadowOffsetY = 2;
       }
       const renderedSize = block.size * localScale;
-      const squareOpacity = opacity * (1 - starPulse * 0.88);
+      const squareOpacity = opacity * (1 - starPulse);
       context.globalAlpha = squareOpacity;
       context.fillStyle = block.color;
       context.fillRect(-renderedSize / 2, -renderedSize / 2, renderedSize, renderedSize);
@@ -723,14 +730,30 @@ class HeroMatrix {
         context.fillRect(-renderedSize / 2 + 1, -renderedSize / 2 + 1, Math.max(1, renderedSize - 2), 1);
       }
       if (starPulse > 0.002) {
-        const starRadius = Math.max(5.4, renderedSize * 1.2) * (0.74 + starPulse * 0.26);
+        const starRadius =
+          Math.max(this.width < 768 ? 7.4 : 9, renderedSize * 1.65) * (0.78 + starPulse * 0.22);
+        const starOpacity = Math.min(
+          1,
+          (0.84 + block.opacity * 0.16) * entry * exitFade * starPulse
+        );
         context.globalCompositeOperation = "source-over";
-        context.globalAlpha = opacity * starPulse;
+        context.globalAlpha = starOpacity;
         context.shadowColor = `rgba(255, 255, 255, ${0.54 + starPulse * 0.34})`;
-        context.shadowBlur = 7 + starPulse * 9;
+        context.shadowBlur = 11 + starPulse * 13;
         context.shadowOffsetY = 0;
         context.fillStyle = "#ffffff";
         this.drawFourPointStar(context, starRadius);
+
+        context.shadowColor = "transparent";
+        context.globalAlpha = starOpacity * 0.42;
+        context.strokeStyle = "rgba(255, 255, 255, 0.92)";
+        context.lineWidth = 0.8;
+        context.beginPath();
+        context.moveTo(0, -starRadius * 1.42);
+        context.lineTo(0, starRadius * 1.42);
+        context.moveTo(-starRadius * 1.42, 0);
+        context.lineTo(starRadius * 1.42, 0);
+        context.stroke();
       }
       context.restore();
     });
