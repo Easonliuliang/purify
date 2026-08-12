@@ -385,16 +385,16 @@ class HeroMatrix {
         const alignmentY = this.height * (0.34 + Math.sin((x / this.width) * Math.PI * 2.2) * 0.045) + (random() - 0.5) * 64;
         const toneRoll = random();
         const toneIndex = blueStage
-          ? toneRoll < 0.12
+          ? toneRoll < 0.04
             ? 0
-            : toneRoll < 0.38
+            : toneRoll < 0.22
               ? 1
-              : toneRoll < 0.74
+              : toneRoll < 0.64
                 ? 2
                 : 3
           : Math.min(tones.length - 1, Math.floor(Math.pow(toneRoll, 0.78) * tones.length));
         const baseOpacity = blueStage
-          ? (0.22 + random() * 0.56) * (0.7 + verticalFade * 0.3)
+          ? (0.14 + random() * 0.38) * (0.72 + verticalFade * 0.28)
           : (0.34 + random() * 0.62) * (0.46 + verticalFade * 0.54);
 
         this.blocks.push({
@@ -496,40 +496,42 @@ class HeroMatrix {
     // rather than making every photon flash at once.
     this.drawEllipticalGlow(context, {
       centerX: this.width * 0.5,
-      centerY: this.height * 0.56,
-      radiusX: this.width * (mobile ? 0.72 : 0.68),
-      radiusY: this.height * (mobile ? 0.9 : 0.86),
+      centerY: this.height * 0.62,
+      radiusX: this.width * (mobile ? 0.66 : 0.61),
+      radiusY: this.height * (mobile ? 0.82 : 0.78),
       stops: [
-        [0, `rgba(122, 170, 255, ${0.2 * breath})`],
-        [0.46, `rgba(67, 129, 255, ${0.14 * breath})`],
-        [0.76, `rgba(23, 101, 255, ${0.06 * breath})`],
+        [0, `rgba(67, 129, 255, ${0.065 * breath})`],
+        [0.46, `rgba(23, 101, 255, ${0.045 * breath})`],
+        [0.76, `rgba(0, 82, 224, ${0.018 * breath})`],
         [1, "rgba(23, 101, 255, 0)"]
       ]
     });
 
     this.drawEllipticalGlow(context, {
       centerX: this.width * 0.5,
-      centerY: this.height * 1.07,
-      radiusX: this.width * (mobile ? 0.45 : 0.4),
-      radiusY: this.height * (mobile ? 0.34 : 0.37),
+      centerY: this.height * 1.055,
+      radiusX: this.width * (mobile ? 0.39 : 0.34),
+      radiusY: this.height * (mobile ? 0.3 : 0.31),
       stops: [
-        [0, `rgba(184, 220, 255, ${0.46 * breath})`],
-        [0.34, `rgba(122, 170, 255, ${0.32 * breath})`],
-        [0.68, `rgba(67, 129, 255, ${0.14 * breath})`],
-        [1, "rgba(23, 101, 255, 0)"]
+        [0, `rgba(174, 215, 255, ${0.56 * breath})`],
+        [0.26, `rgba(67, 129, 255, ${0.44 * breath})`],
+        [0.58, `rgba(23, 101, 255, ${0.28 * breath})`],
+        [0.82, `rgba(0, 82, 224, ${0.09 * breath})`],
+        [1, "rgba(0, 82, 224, 0)"]
       ]
     });
 
     this.drawEllipticalGlow(context, {
       centerX: this.width * 0.5,
-      centerY: this.height * 1.035,
-      radiusX: this.width * (mobile ? 0.28 : 0.235),
-      radiusY: this.height * (mobile ? 0.22 : 0.24),
+      centerY: this.height * 1.025,
+      radiusX: this.width * (mobile ? 0.23 : 0.19),
+      radiusY: this.height * (mobile ? 0.18 : 0.195),
       stops: [
-        [0, `rgba(252, 254, 255, ${0.99 * breath})`],
-        [0.14, `rgba(232, 246, 255, ${0.9 * breath})`],
-        [0.34, `rgba(174, 215, 255, ${0.68 * breath})`],
-        [0.64, `rgba(82, 157, 255, ${0.3 * breath})`],
+        [0, `rgba(255, 255, 255, ${0.995 * breath})`],
+        [0.12, `rgba(242, 251, 255, ${0.96 * breath})`],
+        [0.3, `rgba(184, 224, 255, ${0.82 * breath})`],
+        [0.56, `rgba(67, 145, 255, ${0.54 * breath})`],
+        [0.8, `rgba(23, 101, 255, ${0.18 * breath})`],
         [1, "rgba(23, 101, 255, 0)"]
       ]
     });
