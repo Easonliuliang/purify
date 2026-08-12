@@ -429,22 +429,17 @@ class HeroMatrix {
 
     if (blueStage) {
       // Exact caps keep the star language rare at every breakpoint. Candidates
-      // also avoid the central copy area, so they remain peripheral punctuation.
+      // are sampled from the full field; only edge clipping is prevented.
       const starLimit = mobile ? 4 : this.preferences.constrained ? 6 : 9;
       const starCycle = mobile ? 17 : 20.5;
       const starCandidates = this.blocks
         .filter((block) => {
-          const inCopySafeArea =
-            block.x > this.width * 0.22 &&
-            block.x < this.width * 0.78 &&
-            block.y > this.height * 0.27 &&
-            block.y < this.height * 0.76;
           const safelyInsideStage =
             block.x > this.width * 0.04 &&
             block.x < this.width * 0.96 &&
             block.y > this.height * 0.06 &&
             block.y < this.height * 0.92;
-          return !block.anchor && safelyInsideStage && !inCopySafeArea;
+          return !block.anchor && safelyInsideStage;
         })
         .sort((a, b) => b.starSeed - a.starSeed)
         .slice(0, starLimit);
