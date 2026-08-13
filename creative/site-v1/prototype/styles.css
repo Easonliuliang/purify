@@ -2253,7 +2253,7 @@ html[data-hero-variant="b"] {
 html[data-hero-variant="b"] .hero {
   min-height: 100svh;
   align-items: flex-start;
-  padding: 80px 8px 0;
+  padding: 80px 8px 32px;
   background: var(--white);
 }
 
@@ -2288,7 +2288,7 @@ html[data-hero-variant="b"] .hero-stage {
   z-index: 1;
   display: flex;
   width: min(100%, 1480px);
-  height: calc(100svh - 80px);
+  height: calc(100svh - 112px);
   min-height: 620px;
   align-items: center;
   margin-inline: auto;
